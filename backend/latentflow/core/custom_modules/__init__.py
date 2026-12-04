@@ -1,0 +1,92 @@
+"""Community ``custom_modules/`` loader and the plugin integration contract.
+
+Trust model (read this before installing a module)
+--------------------------------------------------
+* A module's Python code (``__init__.py`` and anything it imports) runs inside the
+  LatentFlow backend process with the same privileges as LatentFlow itself.
+* A module's ``web/index.js`` is ``import()``ed into the Studio page and runs with the
+  same privileges as the Studio UI (it can call every authenticated ``/api/*`` route).
+* Installing a module therefore means running its code. Nothing in this package sandboxes
+  module code; only install modules you trust.
+
+What this loader does guarantee (hardening targets):
+  (a) data-only content (assets, templates, locales, HTML panels) never gains code
+      execution on the Studio origin (``assets.py``, ``templates.py``). Caveat: a template is
+      a workflow, and running a workflow runs its nodes with the parameters the template
+      carries. Review a module's templates before running them;
+  (b) one module cannot take over what another module or core provides by accident; what a
+      module claims is owner-checked by the file that handles it:
+        - asset names and locale keys (``assets.py``)
+      Module Python runs with full privileges, so this is a contract for well-behaved modules,
+      not a sandbox;
+  (c) a broken module never crashes or blanks the Studio: every per-module step is isolated
+      and a failure only marks that module ``error`` and rolls back what it registered
+      (``discovery.py``);
+  (d) operators have kill switches and other settings, all read in ``policy.py``;
+  (e) the contract is versioned (``PLUGIN_API_VERSION``) and record / payload keys are only
+      ever added, never removed, so core refactors do not silently break modules.
+
+One concern per file:
+  - finding and loading modules (roots, metadata, kill switches, version checks): ``discovery.py``
+  - operator settings: ``policy.py``
+  - core ``/api/custom-modules*`` endpoints: ``routes.py``
+  - web, assets and locales, with the path checks: ``assets.py``
+  - workflow templates: ``templates.py``
+  - optional dependency install: ``install.py``
+  - plugin API version and version checks: ``versioning.py``
+  - shared registries and the internal extension points the optional features plug into
+    (wired below): ``state.py``
+
+Tests replace the module roots with ``monkeypatch.setattr(discovery, "get_custom_module_roots",
+...)`` and leave an empty registry with ``_reset_state()``.
+"""
+
+from __future__ import annotations
+
+from . import assets, discovery, install, policy, routes, state, templates, versioning
+from .assets import (
+    ASSET_CSP,
+    ASSET_URL_PREFIX,
+    WEB_HTML_CSP,
+    WEB_URL_PREFIX,
+    custom_module_media_type,
+    custom_module_static_headers,
+    get_custom_module_asset,
+    get_custom_module_locales,
+    resolve_custom_module_web_file,
+)
+from .discovery import (
+    _reset_state,
+    discover_and_load_custom_modules,
+    get_custom_module_roots,
+    get_loaded_custom_modules,
+    module_key_for,
+)
+from .policy import OperatorSettings, operator_settings
+from .routes import create_custom_modules_router, get_custom_modules_payload
+from .state import (
+    STATUS_DISABLED,
+    STATUS_ERROR,
+    STATUS_INCOMPATIBLE,
+    STATUS_LOADED,
+    STATUS_MISSING_DEPENDENCY,
+)
+from .templates import get_custom_module_templates
+from .versioning import PLUGIN_API_VERSION, check_compatibility, version_satisfies
+
+# Stable keys of each module record and of the GET /api/custom-modules payload (core keys plus
+# the keys the features above contribute). Keys may be added; removing one is a breaking change.
+RECORD_KEYS = discovery._record_keys()
+PAYLOAD_KEYS = routes._payload_keys()
+
+__all__ = [
+    "PLUGIN_API_VERSION",
+    "discover_and_load_custom_modules",
+    "create_custom_modules_router",
+    "get_custom_modules_payload",
+    "get_loaded_custom_modules",
+    "get_custom_module_templates",
+    "get_custom_module_locales",
+    "get_custom_module_asset",
+    "resolve_custom_module_web_file",
+]

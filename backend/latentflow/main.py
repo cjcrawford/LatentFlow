@@ -187,33 +187,16 @@ def list_architectures() -> dict:
 
 
 from latentflow.core.custom_modules import (
+    create_custom_modules_router,
     discover_and_load_custom_modules,
-    get_custom_module_asset,
-    get_custom_module_locales,
     get_custom_module_templates,
-    get_loaded_custom_modules,
 )
 
-# Auto-load community custom_modules/ (and workspace/custom_modules/) at startup
+# Auto-load community custom_modules/ (and workspace/custom_modules/) at startup. A broken
+# module never raises here; it is reported with status "error" in GET /api/custom-modules.
 discover_and_load_custom_modules()
-
-
-@app.get("/api/custom-modules")
-def list_custom_modules() -> dict:
-    return {"modules": get_loaded_custom_modules()}
-
-
-@app.get("/api/custom-modules/locales")
-def list_custom_module_locales() -> dict:
-    return get_custom_module_locales()
-
-
-@app.get("/api/custom-modules/asset/{node_type}")
-def get_custom_module_node_asset(node_type: str):
-    asset = get_custom_module_asset(node_type)
-    if not asset or not asset.exists():
-        raise HTTPException(status_code=404, detail="Custom node asset not found.")
-    return FileResponse(str(asset))
+# Core /api/custom-modules, /locales, /asset/{node_type}, /web/{folder}/{path} endpoints.
+app.include_router(create_custom_modules_router())
 
 
 @app.get("/api/templates")
