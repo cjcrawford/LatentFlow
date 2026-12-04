@@ -104,6 +104,8 @@ def _read_pyproject_meta(mod_dir: Path) -> dict[str, Any]:
             "dependencies": _str_list(proj.get("dependencies")),
             "api_version": None if api_version is None else str(api_version),
             "requires_latentflow": None if requires is None else str(requires),
+            # The whole [tool.latentflow] table, for features that read their own keys from it.
+            "tool": lf_tool,
         }
     except Exception as exc:
         logger.warning("[custom_modules] Could not parse %s: %s", pp, exc)

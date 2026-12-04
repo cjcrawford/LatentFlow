@@ -46,6 +46,7 @@ class OperatorSettings:
     require_hashes: bool = False  # LATENTFLOW_MODULE_REQUIRE_HASHES
     allow_pip_options: bool = False  # LATENTFLOW_MODULE_ALLOW_PIP_OPTIONS
     core_route_overrides: frozenset[str] = frozenset()  # LATENTFLOW_MODULE_CORE_ROUTE_OVERRIDES (folders)
+    allow_external_panels: bool = False  # LATENTFLOW_ALLOW_EXTERNAL_PANELS
 
 
 def operator_settings() -> OperatorSettings:
@@ -57,6 +58,7 @@ def operator_settings() -> OperatorSettings:
         require_hashes=_env_flag("LATENTFLOW_MODULE_REQUIRE_HASHES"),
         allow_pip_options=_env_flag("LATENTFLOW_MODULE_ALLOW_PIP_OPTIONS"),
         core_route_overrides=_env_set("LATENTFLOW_MODULE_CORE_ROUTE_OVERRIDES"),
+        allow_external_panels=_env_flag("LATENTFLOW_ALLOW_EXTERNAL_PANELS"),
     )
 
 

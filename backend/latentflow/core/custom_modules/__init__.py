@@ -18,6 +18,7 @@ What this loader does guarantee (hardening targets):
       module claims is owner-checked by the file that handles it:
         - asset names and locale keys (``assets.py``)
         - routes (``policy.py``, ``routes.py``)
+        - UI extension ids (``ui.py``)
       Module Python runs with full privileges, so this is a contract for well-behaved modules,
       not a sandbox;
   (c) a broken module never crashes or blanks the Studio: every per-module step is isolated
@@ -33,6 +34,7 @@ One concern per file:
   - route policy: ``policy.py``
   - core ``/api/custom-modules*`` endpoints: ``routes.py``
   - module router mounting: ``routes.py``
+  - UI extension specs and URL normalisation: ``ui.py``
   - web, assets and locales, with the path checks: ``assets.py``
   - workflow templates: ``templates.py``
   - optional dependency install: ``install.py``
@@ -78,6 +80,8 @@ from .templates import get_custom_module_templates
 from .versioning import PLUGIN_API_VERSION, check_compatibility, version_satisfies
 from .policy import MODULE_API_PREFIX, RESERVED_EXACT_PATHS, RESERVED_PREFIXES, ModulePolicyError, check_router_policy, route_keys
 from .routes import get_custom_module_routers, mount_custom_module_routers, register_module_router
+from . import ui
+from .ui import DEFAULT_ACCENT, DEFAULT_ICON, DEFAULT_MAX_WIDTH, UI_SLOTS, UIExtensionSpec, get_custom_module_ui_extensions, register_ui_extension
 
 # Module routers: collected after import, checked against the route policy before the module's
 # data files are staged, rolled back with the module, listed in the record's "routes".
@@ -85,6 +89,14 @@ state._register_load_step("after_import", routes._collect_routers_step)
 state._register_load_step("validate", routes._validate_routers_step)
 state._register_store(rollback=routes._drop_routers, reset=routes._clear_routers)
 state._register_record_key("routes", list)
+
+# UI extensions: [tool.latentflow.ui] before import, UI_EXTENSIONS after import, rolled back with
+# the module, listed in the record's and the payload's "ui_extensions".
+state._register_load_step("before_import", ui._pyproject_ui_step)
+state._register_load_step("after_import", ui._module_ui_step)
+state._register_store(rollback=ui._drop_ui, reset=ui._clear_ui)
+state._register_record_key("ui_extensions", list, refresh=ui._refresh_record_ui)
+state._register_payload_key("ui_extensions", get_custom_module_ui_extensions)
 
 # Stable keys of each module record and of the GET /api/custom-modules payload (core keys plus
 # the keys the features above contribute). Keys may be added; removing one is a breaking change.
@@ -104,4 +116,7 @@ __all__ = [
     "register_module_router",
     "mount_custom_module_routers",
     "get_custom_module_routers",
+    "UIExtensionSpec",
+    "register_ui_extension",
+    "get_custom_module_ui_extensions",
 ]

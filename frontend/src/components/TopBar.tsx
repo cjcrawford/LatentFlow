@@ -31,6 +31,7 @@ import {
   type QueueJobItem,
 } from './QueuePopover';
 import { SystemMonitorBar } from './SystemMonitorBar';
+import { PluginTopBarSlot } from '../plugins/PluginHost';
 
 export type ValidateButtonState = {
   status: 'idle' | 'validating' | 'valid' | 'warn' | 'error';
@@ -243,6 +244,8 @@ export function TopBar({
           <Plug className="w-3.5 h-3.5 text-pink-400 shrink-0" />
           <span className="hidden xl:inline-block truncate min-w-0">{t('topbar.integrations')}</span>
         </button>
+
+        <PluginTopBarSlot />
       </div>
 
       {/* Right: Queue + Live GPU/RAM Monitor + Settings + Validate + Train */}
@@ -397,6 +400,7 @@ export function TopBar({
                     <span className="truncate">{label}</span>
                   </button>
                 ))}
+                <PluginTopBarSlot variant="menu" onSelect={() => setMoreOpen(false)} />
               </div>
             </>
           )}
