@@ -17,6 +17,7 @@ What this loader does guarantee (hardening targets):
   (b) one module cannot take over what another module or core provides by accident; what a
       module claims is owner-checked by the file that handles it:
         - asset names and locale keys (``assets.py``)
+        - routes (``policy.py``, ``routes.py``)
       Module Python runs with full privileges, so this is a contract for well-behaved modules,
       not a sandbox;
   (c) a broken module never crashes or blanks the Studio: every per-module step is isolated
@@ -29,7 +30,9 @@ What this loader does guarantee (hardening targets):
 One concern per file:
   - finding and loading modules (roots, metadata, kill switches, version checks): ``discovery.py``
   - operator settings: ``policy.py``
+  - route policy: ``policy.py``
   - core ``/api/custom-modules*`` endpoints: ``routes.py``
+  - module router mounting: ``routes.py``
   - web, assets and locales, with the path checks: ``assets.py``
   - workflow templates: ``templates.py``
   - optional dependency install: ``install.py``
@@ -73,6 +76,15 @@ from .state import (
 )
 from .templates import get_custom_module_templates
 from .versioning import PLUGIN_API_VERSION, check_compatibility, version_satisfies
+from .policy import MODULE_API_PREFIX, RESERVED_EXACT_PATHS, RESERVED_PREFIXES, ModulePolicyError, check_router_policy, route_keys
+from .routes import get_custom_module_routers, mount_custom_module_routers, register_module_router
+
+# Module routers: collected after import, checked against the route policy before the module's
+# data files are staged, rolled back with the module, listed in the record's "routes".
+state._register_load_step("after_import", routes._collect_routers_step)
+state._register_load_step("validate", routes._validate_routers_step)
+state._register_store(rollback=routes._drop_routers, reset=routes._clear_routers)
+state._register_record_key("routes", list)
 
 # Stable keys of each module record and of the GET /api/custom-modules payload (core keys plus
 # the keys the features above contribute). Keys may be added; removing one is a breaking change.
@@ -89,4 +101,7 @@ __all__ = [
     "get_custom_module_locales",
     "get_custom_module_asset",
     "resolve_custom_module_web_file",
+    "register_module_router",
+    "mount_custom_module_routers",
+    "get_custom_module_routers",
 ]

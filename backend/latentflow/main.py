@@ -22,7 +22,7 @@ from latentflow.ai_loop.integrations import get_public_config, save_config, test
 from latentflow.api import assistant, dataset_media, model_files, node_history, workspace_archives, workspace_downloads
 from latentflow.core import GraphCompiler, GraphPayload, NodeRegistry
 from latentflow.core.arch_specs import get_all_architecture_specs
-from latentflow.core.auth import cors_origins, get_auth_password, is_auth_enabled, is_origin_allowed, issue_ws_ticket, verify_ws_ticket, verify_credentials, verify_request_auth
+from latentflow.core.auth import PUBLIC_API_PATHS, cors_origins, get_auth_password, is_auth_enabled, is_origin_allowed, issue_ws_ticket, verify_ws_ticket, verify_credentials, verify_request_auth
 from latentflow.core.database import (
     db_clear_finished_runs,
     db_delete_run,
@@ -81,7 +81,8 @@ init_db()
 recover_interrupted_runs()
 
 
-PUBLIC_API_PATHS = {"/api/health", "/api/auth/status", "/api/auth/login"}
+# PUBLIC_API_PATHS (core.auth) are auth-exempt for every method. The
+# custom-module route policy refuses any module route that would answer one of them.
 
 
 @app.middleware("http")
@@ -190,10 +191,13 @@ from latentflow.core.custom_modules import (
     create_custom_modules_router,
     discover_and_load_custom_modules,
     get_custom_module_templates,
+    mount_custom_module_routers,
 )
 
 # Auto-load community custom_modules/ (and workspace/custom_modules/) at startup. A broken
 # module never raises here; it is reported with status "error" in GET /api/custom-modules.
+# Module routers are mounted at the END of this file, after every core route, so core
+# routes win (see mount_custom_module_routers).
 discover_and_load_custom_modules()
 # Core /api/custom-modules, /locales, /asset/{node_type}, /web/{folder}/{path} endpoints.
 app.include_router(create_custom_modules_router())
@@ -1530,6 +1534,13 @@ async def telemetry_socket(ws: WebSocket) -> None:
         pass
     finally:
         trainer.remove_listener(send_event)
+
+
+# Mount custom module routers after every core route (and before the frontend catch-all) so a
+# module cannot shadow a core endpoint unless the operator allows it with
+# LATENTFLOW_MODULE_CORE_ROUTE_OVERRIDES. Collisions and policy violations are reported on the
+# module record instead of stopping startup.
+mount_custom_module_routers(app)
 
 
 # Serve built React frontend in single-port Docker / Cloud Pod mode
