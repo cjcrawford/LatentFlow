@@ -12,6 +12,17 @@ from latentflow.core import custom_modules as cm
 from latentflow.core.custom_modules import discovery
 
 
+OPERATOR_ENV = (
+    "LATENTFLOW_MODULE_CORE_ROUTE_OVERRIDES",
+    "LATENTFLOW_AUTO_INSTALL_MODULES",
+    "LATENTFLOW_DISABLE_CUSTOM_MODULES",
+    "LATENTFLOW_DISABLED_MODULES",
+    "LATENTFLOW_MODULE_ALLOWLIST",
+    "LATENTFLOW_MODULE_REQUIRE_HASHES",
+    "LATENTFLOW_MODULE_ALLOW_PIP_OPTIONS",
+)
+
+
 def write_module(root: Path, folder: str, *, init: str | None = None, files: dict[str, str] | None = None) -> Path:
     mod = root / folder
     mod.mkdir(parents=True, exist_ok=True)
@@ -29,8 +40,8 @@ def modroot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """A temporary module root (the repo's own custom_modules are never imported) and a loader."""
     root = tmp_path / "custom_modules"
     root.mkdir()
-    monkeypatch.delenv("LATENTFLOW_MODULE_CORE_ROUTE_OVERRIDES", raising=False)
-    monkeypatch.delenv("LATENTFLOW_AUTO_INSTALL_MODULES", raising=False)
+    for name in OPERATOR_ENV:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(discovery, "get_custom_module_roots", lambda: [root])
 
     def load() -> dict[str, dict[str, Any]]:

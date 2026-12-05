@@ -1,4 +1,4 @@
-"""Route policy for custom-module routers, and the operator setting it reads.
+"""Route policy for custom-module routers, and the operator settings, in one place.
 
 * A module's routes live under ``/api/custom-modules/<folder>/`` (``_`` and ``-`` interchangeable
   in ``<folder>``). A folder named like a core endpoint (``locales``, ``asset``) has no namespace.
@@ -12,6 +12,15 @@
   auth middleware does not see websockets).
 
 These are pure checks; ``routes.py`` applies them when mounting.
+
+Operator settings are environment variables, read again on every call so a change applies to the
+next (re)load; all are off or empty by default. ``discovery.py`` and ``install.py`` apply them:
+
+* ``LATENTFLOW_DISABLE_CUSTOM_MODULES=true`` loads no module; ``LATENTFLOW_DISABLED_MODULES`` skips
+  the listed folders; ``LATENTFLOW_MODULE_ALLOWLIST``, when set, loads only the listed folders.
+* ``LATENTFLOW_AUTO_INSTALL_MODULES=true`` pip-installs a module's ``requirements.txt`` before import;
+  ``LATENTFLOW_MODULE_REQUIRE_HASHES=true`` adds ``--require-hashes``;
+  ``LATENTFLOW_MODULE_ALLOW_PIP_OPTIONS=true`` allows pip option lines in it (refused by default).
 """
 
 from __future__ import annotations
@@ -28,9 +37,29 @@ CORE_NAMESPACES = frozenset({"locales", "asset"})
 OVERRIDES_ENV = "LATENTFLOW_MODULE_CORE_ROUTE_OVERRIDES"
 
 
+def env_true(name: str) -> bool:
+    return os.environ.get(name, "").lower() == "true"
+
+
+def _env_set(name: str) -> frozenset[str]:
+    return frozenset(x.strip() for x in os.environ.get(name, "").split(",") if x.strip())
+
+
 def core_route_overrides() -> frozenset[str]:
     """Module folders the operator lets declare routes outside their namespace and replace core routes."""
-    return frozenset(x.strip() for x in os.environ.get(OVERRIDES_ENV, "").split(",") if x.strip())
+    return _env_set(OVERRIDES_ENV)
+
+
+def disabled_reason(folder: str) -> str | None:
+    """Why the operator's kill switches skip ``folder``, or None when it may load."""
+    if env_true("LATENTFLOW_DISABLE_CUSTOM_MODULES"):
+        return "Disabled by operator: all custom modules are off (LATENTFLOW_DISABLE_CUSTOM_MODULES=true)."
+    if folder in _env_set("LATENTFLOW_DISABLED_MODULES"):
+        return "Disabled by operator (LATENTFLOW_DISABLED_MODULES)."
+    allow = _env_set("LATENTFLOW_MODULE_ALLOWLIST")
+    if allow and folder not in allow:
+        return "Disabled by operator: not in LATENTFLOW_MODULE_ALLOWLIST."
+    return None
 
 
 def module_namespaces(folder: str) -> frozenset[str]:

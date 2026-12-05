@@ -25,6 +25,23 @@ Restart LatentFlow — your new nodes, model adapters, templates, and optional t
 
 ---
 
+## Operator settings
+Environment variables, all off or empty by default; they apply on the next start (or reload). Folder lists are comma-separated folder names.
+
+| Variable | Effect |
+|---|---|
+| `LATENTFLOW_DISABLE_CUSTOM_MODULES=true` | Load no module at all. |
+| `LATENTFLOW_DISABLED_MODULES=a,b` | Skip these folders. |
+| `LATENTFLOW_MODULE_ALLOWLIST=a,b` | When set, load only these folders. |
+| `LATENTFLOW_AUTO_INSTALL_MODULES=true` | `pip install -r requirements.txt` for each module before importing it. |
+| `LATENTFLOW_MODULE_REQUIRE_HASHES=true` | Pass `--require-hashes` to that install (every requirement must be pinned with `--hash`). |
+| `LATENTFLOW_MODULE_ALLOW_PIP_OPTIONS=true` | Allow `requirements.txt` lines that change where packages come from (`--index-url`, `--extra-index-url`, `-f/--find-links`, `--trusted-host`, `-e`, `-r`, `-c`, URLs, local paths). Refused by default. |
+| `LATENTFLOW_MODULE_CORE_ROUTE_OVERRIDES=a,b` | Let these folders declare routes anywhere under `/api/`, replacing core routes (see HTTP Routes below). |
+
+A skipped module is still listed at `GET /api/custom-modules` with `"status": "disabled"` and the reason in `error`; none of its Python, translations, artwork, templates or dependency install runs. Every record lists the module's `requirements` (its `requirements.txt` lines) for audit, and `install_error` holds the reason when an auto-install failed or was refused (the module is still imported).
+
+---
+
 ## Folder Structure of a Custom Module
 See [`_example_module/`](./_example_module/) for a complete, ready-to-copy starter template!  
 *(Folders starting with `_` or `.` are skipped by the loader — rename `_example_module` to `my_module` to activate it!)*

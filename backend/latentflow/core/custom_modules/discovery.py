@@ -1,6 +1,7 @@
-"""Finding and loading custom modules: the module roots, each folder's metadata, its optional
-dependency install, its Python package and its workflow templates. Assets and locales are
-collected by ``assets.py``. A module that fails to load is recorded and never stops the others.
+"""Finding and loading custom modules: the module roots, each folder's metadata, the operator's
+kill switches, its Python package and its workflow templates. Assets and locales are collected by
+``assets.py``, the optional dependency install is ``install.py``. A module that fails to load is
+recorded and never stops the others.
 """
 
 from __future__ import annotations
@@ -8,14 +9,13 @@ from __future__ import annotations
 import importlib.util
 import json
 import logging
-import os
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
 from typing import Any
 
-from . import assets
+from . import assets, install
+from .policy import disabled_reason
 
 logger = logging.getLogger("latentflow.custom_modules")
 
@@ -60,20 +60,6 @@ def _read_pyproject_meta(mod_dir: Path) -> dict[str, Any]:
     except Exception as exc:
         logger.warning("[custom_modules] Could not parse %s: %s", pp, exc)
         return {}
-
-
-def _maybe_install_requirements(mod_dir: Path) -> None:
-    if os.environ.get("LATENTFLOW_AUTO_INSTALL_MODULES", "false").lower() != "true":
-        return
-    req_file = mod_dir / "requirements.txt"
-    if not req_file.exists():
-        return
-    logger.info("[custom_modules] Installing requirements for %s...", mod_dir.name)
-    subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-q", "-r", str(req_file)],
-        check=False,
-        timeout=300,
-    )
 
 
 def _collect_module_templates(mod_dir: Path, mod_name: str) -> int:
@@ -144,16 +130,26 @@ def discover_and_load_custom_modules(force_reload: bool = False) -> list[dict[st
                 "description": str(meta.get("description") or ""),
                 "path": str(entry),
                 "has_requirements": has_reqs,
+                "requirements": install.requirement_lines(entry),
+                "install_error": None,
                 "has_pyproject": (entry / "pyproject.toml").exists(),
                 "status": "loaded",
                 "error": None,
                 "templates_loaded": 0,
                 "locales_loaded": 0,
+                "assets_loaded": 0,
             }
+
+            reason = disabled_reason(entry.name)
+            if reason:
+                record["status"], record["error"] = "disabled", reason
+                logger.info("[custom_modules] %s: %s", entry.name, reason)
+                _LOADED_MODULES.append(record)
+                continue
 
             if (entry / "__init__.py").exists():
                 try:
-                    _maybe_install_requirements(entry)
+                    record["install_error"] = install.maybe_install_requirements(entry)
                     _import_module(entry, record)
                 except ModuleNotFoundError as exc:
                     record["status"] = "missing_dependency"
